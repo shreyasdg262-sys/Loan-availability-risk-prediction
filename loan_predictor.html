@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Loan Default Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      
+      --ink:       #0f1117;
+      --paper:     #f5f2ec;
+      --cream:     #ede9e0;
+      --gold:      #c9a84c;
+      --gold-lt:   #e8d5a3;
+      --danger:    #b83232;
+      --safe:      #2a6e4e;
+      --muted:     #7a7469;
+      --border:    #d4cfc5;
+      --card:      #ffffff;
+      --shadow:    0 2px 0 #c9a84c44, 0 8px 32px #0f111714;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 10% 20%, #e8d5a322 0%, transparent 50%),
+        radial-gradient(circle at 90% 80%, #c9a84c11 0%, transparent 50%);
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    header {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 1.4rem 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--gold);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo {
+      display: flex; align-items: center; gap: .75rem;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: var(--gold);
+      border-radius: 6px;
+      display: grid; place-items: center;
+      font-size: 1.1rem;
+    }
+    .logo-text {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.25rem;
+      letter-spacing: .01em;
+    }
+    .logo-sub {
+      font-size: .7rem;
+      color: var(--gold-lt);
+      font-family: 'DM Mono', monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      margin-top: .1rem;
+    }
+    #devChip {
+      font-family: 'DM Mono', monospace;
+      font-size: .72rem;
+      font-weight: 500;
+      padding: .35rem .85rem;
+      border-radius: 4px;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      background: transparent;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      transition: all .3s;
+    }
+    #devChip.loaded { background: #c9a84c18; }
+
+    /* ── Layout ──────────────────────────────────────────────────────────── */
+    .page {
+      max-width: 960px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem 4rem;
+    }
+
+    .headline {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.6rem;
+      line-height: 1.15;
+      margin-bottom: .5rem;
+      letter-spacing: -.01em;
+    }
+    .headline em { font-style: italic; color: var(--gold); }
+    .subline {
+      color: var(--muted);
+      font-size: .95rem;
+      margin-bottom: 2.5rem;
+      font-weight: 300;
+    }
+
+    /* ── Card ────────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+    .card-header {
+      background: var(--cream);
+      border-bottom: 1px solid var(--border);
+      padding: .85rem 1.6rem;
+      display: flex; align-items: center; gap: .6rem;
+    }
+    .card-header-num {
+      width: 22px; height: 22px;
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 50%;
+      display: grid; place-items: center;
+      font-size: .7rem;
+      font-family: 'DM Mono', monospace;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+    .card-header-title {
+      font-size: .8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+    }
+    .card-body { padding: 1.6rem; }
+
+    /* ── Grid ────────────────────────────────────────────────────────────── */
+    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 1rem; }
+    @media(max-width:640px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr 1fr; }
+      .headline { font-size: 1.8rem; }
+    }
+    @media(max-width:400px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* ── Form Controls ───────────────────────────────────────────────────── */
+    .field { display: flex; flex-direction: column; gap: .3rem; }
+    label {
+      font-size: .73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+    }
+    input, select {
+      width: 100%;
+      padding: .58rem .75rem;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-family: 'DM Mono', monospace;
+      font-size: .88rem;
+      background: var(--paper);
+      color: var(--ink);
+      transition: border-color .15s, box-shadow .15s;
+      appearance: none;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px #c9a84c22;
+      background: #fff;
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a7469' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .75rem center;
+      padding-right: 2rem;
+    }
+
+    /* ── Submit Button ───────────────────────────────────────────────────── */
+    .btn-wrap { margin-top: 1.8rem; }
+    .btn {
+      width: 100%;
+      padding: 1rem 2rem;
+      background: var(--ink);
+      color: var(--gold);
+      border: none;
+      border-radius: 9px;
+      font-family: 'DM Mono', monospace;
+      font-size: .95rem;
+      font-weight: 500;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent 40%, rgba(201,168,76,.15));
+      opacity: 0; transition: opacity .2s;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px #0f111730; }
+    .btn:hover::after { opacity: 1; }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* ── Spinner ─────────────────────────────────────────────────────────── */
+    #spinner {
+      display: none;
+      text-align: center;
+      padding: 1.5rem;
+      font-family: 'DM Mono', monospace;
+      font-size: .8rem;
+      color: var(--muted);
+      letter-spacing: .1em;
+    }
+    .dot-pulse { display: inline-flex; gap: .4rem; margin-left: .5rem; }
+    .dot-pulse span {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--gold);
+      animation: pulse 1.2s infinite;
+    }
+    .dot-pulse span:nth-child(2) { animation-delay: .2s; }
+    .dot-pulse span:nth-child(3) { animation-delay: .4s; }
+    @keyframes pulse { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+    /* ── Result ──────────────────────────────────────────────────────────── */
+    #result { display: none; animation: slideUp .35s ease; }
+    @keyframes slideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+    .result-card {
+      border-radius: 12px;
+      border: 2px solid;
+      overflow: hidden;
+    }
+    .result-card.danger { border-color: var(--danger); }
+    .result-card.safe   { border-color: var(--safe); }
+
+    .result-top {
+      padding: 1.4rem 1.8rem;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+    }
+    .result-card.danger .result-top { background: #b8323208; }
+    .result-card.safe   .result-top { background: #2a6e4e08; }
+
+    .result-label {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.5rem;
+    }
+    .result-card.danger .result-label { color: var(--danger); }
+    .result-card.safe   .result-label { color: var(--safe); }
+    .result-sublabel {
+      font-size: .82rem;
+      color: var(--muted);
+      margin-top: .25rem;
+    }
+
+    .result-pct {
+      font-family: 'DM Mono', monospace;
+      font-size: 2.2rem;
+      font-weight: 500;
+      line-height: 1;
+    }
+    .result-card.danger .result-pct { color: var(--danger); }
+    .result-card.safe   .result-pct { color: var(--safe); }
+    .result-pct-label { font-size: .68rem; color: var(--muted); text-align: right; margin-top: .2rem; }
+
+    .result-bar-wrap {
+      height: 5px;
+      background: var(--cream);
+    }
+    .result-bar {
+      height: 100%;
+      transition: width .8s cubic-bezier(.4,0,.2,1);
+    }
+    .result-card.danger .result-bar { background: var(--danger); }
+    .result-card.safe   .result-bar { background: var(--safe); }
+
+    .result-meta {
+      padding: .7rem 1.8rem;
+      background: var(--cream);
+      border-top: 1px solid var(--border);
+      display: flex; gap: 2rem; flex-wrap: wrap;
+    }
+    .meta-item {
+      display: flex; flex-direction: column; gap: .15rem;
+    }
+    .meta-key {
+      font-size: .65rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .meta-val {
+      font-family: 'DM Mono', monospace;
+      font-size: .8rem;
+      color: var(--ink);
+    }
+
+    /* ── Error ───────────────────────────────────────────────────────────── */
+    .error-box {
+      background: #fff5f5;
+      border: 1.5px solid #fc8181;
+      border-radius: 10px;
+      padding: 1rem 1.3rem;
+      font-family: 'DM Mono', monospace;
+      font-size: .82rem;
+      color: var(--danger);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏦</div>
+    <div>
+      <div class="logo-text">LoanRisk</div>
+      <div class="logo-sub">Credit Analytics</div>
+    </div>
+  </div>
+  <div id="devChip">Loading...</div>
+</header>
+
+<div class="page">
+  <h1 class="headline">Predict <em>default risk</em><br>in seconds.</h1>
+  <p class="subline">Enter applicant details below — inference runs on GPU:0 for real-time scoring.</p>
+
+  <!-- Numeric Features -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-num">1</div>
+      <div class="card-header-title">Numeric Features</div>
+    </div>
+    <div class="card-body">
+      <div class="grid-3">
+        <div class="field"><label>Age</label><input type="number" id="Age" value="35"/></div>
+        <div class="field"><label>Income ($)</label><input type="number" id="Income" value="60000"/></div>
+        <div class="field"><label>Loan Amount ($)</label><input type="number" id="LoanAmount" value="15000"/></div>
+        <div class="field"><label>Credit Score</label><input type="number" id="CreditScore" value="680"/></div>
+        <div class="field"><label>Months Employed</label><input type="number" id="MonthsEmployed" value="36"/></div>
+        <div class="field"><label>Credit Lines</label><input type="number" id="NumCreditLines" value="3"/></div>
+        <div class="field"><label>Interest Rate (%)</label><input type="number" step="0.01" id="InterestRate" value="7.5"/></div>
+        <div class="field"><label>Loan Term (mo.)</label><input type="number" id="LoanTerm" value="36"/></div>
+        <div class="field"><label>DTI Ratio</label><input type="number" step="0.01" id="DTIRatio" value="0.35"/></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Binary Features -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-num">2</div>
+      <div class="card-header-title">Binary Features</div>
+    </div>
+    <div class="card-body">
+      <div class="grid-3">
+        <div class="field"><label>Has Mortgage</label>
+          <select id="HasMortgage"><option value="1">Yes</option><option value="0">No</option></select></div>
+        <div class="field"><label>Has Dependents</label>
+          <select id="HasDependents"><option value="0">No</option><option value="1">Yes</option></select></div>
+        <div class="field"><label>Has Co-Signer</label>
+          <select id="HasCoSigner"><option value="0">No</option><option value="1">Yes</option></select></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categorical Features -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-num">3</div>
+      <div class="card-header-title">Categorical Features</div>
+    </div>
+    <div class="card-body">
+      <div class="grid-2">
+        <div class="field"><label>Education</label>
+          <select id="Education">
+            <option>Bachelor's</option><option>Master's</option>
+            <option>PhD</option><option>High School</option>
+          </select></div>
+        <div class="field"><label>Employment Type</label>
+          <select id="EmploymentType">
+            <option>Full-time</option><option>Part-time</option>
+            <option>Self-employed</option><option>Unemployed</option>
+          </select></div>
+        <div class="field"><label>Marital Status</label>
+          <select id="MaritalStatus">
+            <option>Single</option><option>Married</option><option>Divorced</option>
+          </select></div>
+        <div class="field"><label>Loan Purpose</label>
+          <select id="LoanPurpose">
+            <option>Auto</option><option>Business</option>
+            <option>Education</option><option>Home</option><option>Other</option>
+          </select></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit -->
+  <div class="btn-wrap">
+    <button class="btn" id="submitBtn" onclick="predict()">
+      ⚡ Run Inference on GPU:0
+    </button>
+  </div>
+
+  <!-- Spinner -->
+  <div id="spinner">
+    RUNNING INFERENCE
+    <span class="dot-pulse">
+      <span></span><span></span><span></span>
+    </span>
+  </div>
+
+  <!-- Result -->
+  <div id="result" style="margin-top:1.5rem"></div>
+</div>
+
+<script>
+  // ── Fetch device info on load ─────────────────────────────────────────────
+  fetch('/device')
+    .then(r => r.json())
+    .then(d => {
+      const chip = document.getElementById('devChip');
+      chip.classList.add('loaded');
+      if (d.device && d.device.includes('GPU')) {
+        chip.textContent = '⚡ ' + d.device + ' ACTIVE';
+      } else {
+        chip.textContent = '🖥️ CPU MODE';
+        chip.style.borderColor = '#ed8936';
+        chip.style.color = '#ed8936';
+      }
+    })
+    .catch(() => {
+      document.getElementById('devChip').textContent = '○ OFFLINE';
+    });
+
+  // ── Predict ───────────────────────────────────────────────────────────────
+  async function predict() {
+    const btn = document.getElementById('submitBtn');
+    const spinner = document.getElementById('spinner');
+    const resultDiv = document.getElementById('result');
+
+    btn.disabled = true;
+    spinner.style.display = 'block';
+    resultDiv.style.display = 'none';
+
+    const data = {
+      Age:            +document.getElementById('Age').value,
+      Income:         +document.getElementById('Income').value,
+      LoanAmount:     +document.getElementById('LoanAmount').value,
+      CreditScore:    +document.getElementById('CreditScore').value,
+      MonthsEmployed: +document.getElementById('MonthsEmployed').value,
+      NumCreditLines: +document.getElementById('NumCreditLines').value,
+      InterestRate:   +document.getElementById('InterestRate').value,
+      LoanTerm:       +document.getElementById('LoanTerm').value,
+      DTIRatio:       +document.getElementById('DTIRatio').value,
+      HasMortgage:    +document.getElementById('HasMortgage').value,
+      HasDependents:  +document.getElementById('HasDependents').value,
+      HasCoSigner:    +document.getElementById('HasCoSigner').value,
+      Education:      document.getElementById('Education').value,
+      EmploymentType: document.getElementById('EmploymentType').value,
+      MaritalStatus:  document.getElementById('MaritalStatus').value,
+      LoanPurpose:    document.getElementById('LoanPurpose').value,
+    };
+
+    try {
+      const res  = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const j = await res.json();
+
+      spinner.style.display = 'none';
+      btn.disabled = false;
+      resultDiv.style.display = 'block';
+
+      if (j.error) {
+        resultDiv.innerHTML = `<div class="error-box">⚠️ Error: ${j.error}</div>`;
+        return;
+      }
+
+      const pct      = (j.default_probability * 100).toFixed(2);
+      const isHigh   = j.prediction === 1;
+      const cls      = isHigh ? 'danger' : 'safe';
+      const icon     = isHigh ? '⚠️' : '✓';
+      const label    = isHigh ? 'High Default Risk' : 'Low Default Risk';
+      const sublabel = isHigh
+        ? 'Applicant is likely to default on this loan.'
+        : 'Applicant is unlikely to default on this loan.';
+      const device   = j.device   || 'N/A';
+      const ms       = j.inference_ms !== undefined ? j.inference_ms + ' ms' : 'N/A';
+      const gpu      = j.gpu_name || 'N/A';
+
+      resultDiv.innerHTML = `
+        <div class="result-card ${cls}">
+          <div class="result-top">
+            <div>
+              <div class="result-label">${icon} ${label}</div>
+              <div class="result-sublabel">${sublabel}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0">
+              <div class="result-pct">${pct}<span style="font-size:1rem">%</span></div>
+              <div class="result-pct-label">DEFAULT PROBABILITY</div>
+            </div>
+          </div>
+          <div class="result-bar-wrap">
+            <div class="result-bar" id="rBar" style="width:0%"></div>
+          </div>
+          <div class="result-meta">
+            <div class="meta-item">
+              <div class="meta-key">Device</div>
+              <div class="meta-val">${device}</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-key">Inference</div>
+              <div class="meta-val">${ms}</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-key">GPU</div>
+              <div class="meta-val">${gpu}</div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-key">Label</div>
+              <div class="meta-val">${j.label}</div>
+            </div>
+          </div>
+        </div>`;
+
+      // Animate bar after render
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.getElementById('rBar').style.width = pct + '%';
+        });
+      });
+
+    } catch (e) {
+      spinner.style.display = 'none';
+      btn.disabled = false;
+      resultDiv.style.display = 'block';
+      resultDiv.innerHTML = `<div class="error-box">⚠️ Request failed: ${e.message}</div>`;
+    }
+  }
+</script>
+</body>
+</html>

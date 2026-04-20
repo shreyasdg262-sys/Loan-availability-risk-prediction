@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Loan Default Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Nunito:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #0b0f1a;
+      --surface:  #111827;
+      --surface2: #1a2235;
+      --border:   #1f2d47;
+      --accent:   #3b82f6;
+      --accent2:  #60a5fa;
+      --danger:   #ef4444;
+      --safe:     #22c55e;
+      --gold:     #f59e0b;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --mono:     'JetBrains Mono', monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(11,15,26,.9);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: .75rem; }
+    .brand-icon {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      border-radius: 8px; display: grid; place-items: center;
+      font-size: 1rem; box-shadow: 0 0 16px #3b82f640;
+    }
+    .brand-name {
+      font-family: 'Syne', sans-serif; font-weight: 800;
+      font-size: 1.1rem; color: #fff;
+    }
+    .brand-tag {
+      font-family: var(--mono); font-size: .6rem;
+      color: var(--muted); letter-spacing: .1em; text-transform: uppercase;
+    }
+    #devChip {
+      font-family: var(--mono); font-size: .68rem; font-weight: 500;
+      padding: .3rem .85rem; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted);
+      background: var(--surface); letter-spacing: .06em; transition: all .4s;
+    }
+    #devChip.gpu { border-color: #22c55e55; color: #22c55e; background: #22c55e0d; }
+    #devChip.cpu { border-color: #f59e0b55; color: #f59e0b; background: #f59e0b0d; }
+
+    /* Page */
+    .page {
+      position: relative; z-index: 1;
+      max-width: 980px; margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+    }
+    .hero { margin-bottom: 2.2rem; }
+    .hero-title {
+      font-family: 'Syne', sans-serif; font-size: 2.3rem;
+      font-weight: 800; line-height: 1.1; letter-spacing: -.02em; color: #fff;
+    }
+    .hero-title span { color: var(--accent2); }
+    .hero-sub { font-size: .88rem; color: var(--muted); margin-top: .5rem; }
+
+    /* Panels */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; margin-bottom: 1.1rem;
+    }
+    .panel-head {
+      background: var(--surface2); border-bottom: 1px solid var(--border);
+      padding: .7rem 1.4rem; display: flex; align-items: center; gap: .65rem;
+    }
+    .panel-num {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--accent); display: grid; place-items: center;
+      font-family: var(--mono); font-size: .62rem; font-weight: 500;
+      color: #fff; flex-shrink: 0;
+    }
+    .panel-title {
+      font-family: 'Syne', sans-serif; font-size: .72rem;
+      font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--muted);
+    }
+    .panel-body { padding: 1.3rem; }
+
+    /* Grids */
+    .g3 { display: grid; grid-template-columns: repeat(3,1fr); gap: .85rem; }
+    .g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: .85rem; }
+    @media(max-width:700px){ .g3,.g4{ grid-template-columns:1fr 1fr; } }
+    @media(max-width:460px){ .g3,.g4{ grid-template-columns:1fr; } }
+
+    /* Fields */
+    .field { display: flex; flex-direction: column; gap: .28rem; }
+    label {
+      font-family: var(--mono); font-size: .63rem; font-weight: 500;
+      text-transform: uppercase; letter-spacing: .09em; color: var(--muted);
+    }
+    input, select {
+      width: 100%; padding: .58rem .8rem;
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 8px; font-family: var(--mono);
+      font-size: .84rem; color: var(--text);
+      transition: border-color .15s, box-shadow .15s;
+      appearance: none; -webkit-appearance: none;
+    }
+    input:focus, select:focus {
+      outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 3px #3b82f618;
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .8rem center;
+      padding-right: 2.2rem; cursor: pointer;
+    }
+
+    /* Button */
+    #predictBtn {
+      width: 100%; margin-top: 1.5rem; padding: 1rem;
+      background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+      color: #fff; border: none; border-radius: 10px;
+      font-family: 'Syne', sans-serif; font-size: 1rem;
+      font-weight: 700; letter-spacing: .04em; cursor: pointer;
+      box-shadow: 0 4px 20px #3b82f640;
+      transition: transform .15s, box-shadow .15s, opacity .15s;
+    }
+    #predictBtn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px #3b82f650; }
+    #predictBtn:active { transform: translateY(0); }
+    #predictBtn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    /* Loading */
+    #loadingRow {
+      display: none; align-items: center; justify-content: center;
+      gap: .8rem; margin-top: 1.3rem;
+      font-family: var(--mono); font-size: .72rem;
+      color: var(--muted); letter-spacing: .1em;
+    }
+    .loader {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error */
+    #errBox {
+      display: none; margin-top: 1.3rem;
+      background: #ef44440d; border: 1px solid #ef444440;
+      border-radius: 10px; padding: 1rem 1.3rem;
+      font-family: var(--mono); font-size: .8rem; color: var(--danger);
+    }
+
+    /* Result */
+    #resultBox {
+      display: none; margin-top: 1.5rem;
+      border-radius: 14px; overflow: hidden;
+      border: 1.5px solid var(--border);
+      animation: fadeUp .4s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(14px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .res-top {
+      padding: 1.5rem 1.8rem;
+      display: flex; align-items: center;
+      justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+    }
+    .res-verdict {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.35rem; font-weight: 800;
+    }
+    .res-desc { font-size: .84rem; color: var(--muted); margin-top: .3rem; }
+
+    /* Circular gauge */
+    .gauge-wrap { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+    .gauge { position: relative; width: 115px; height: 115px; }
+    .gauge svg { width: 115px; height: 115px; transform: rotate(-90deg); }
+    .gauge-track { fill: none; stroke: var(--border); stroke-width: 9; }
+    .gauge-fill {
+      fill: none; stroke-width: 9; stroke-linecap: round;
+      stroke-dasharray: 283; stroke-dashoffset: 283;
+      transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1), stroke .3s;
+    }
+    .gauge-pct {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .gauge-num {
+      font-family: var(--mono); font-size: 1.4rem; font-weight: 500; line-height: 1;
+    }
+    .gauge-lbl {
+      font-family: var(--mono); font-size: .5rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .08em; margin-top: .2rem;
+    }
+
+    /* Horizontal bar */
+    .res-bar-row {
+      padding: 0 1.8rem .7rem;
+      display: flex; align-items: center; gap: .8rem;
+    }
+    .bar-track {
+      flex: 1; height: 7px; background: var(--border);
+      border-radius: 999px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      transition: width 1.1s cubic-bezier(.4,0,.2,1);
+    }
+    .bar-label {
+      font-family: var(--mono); font-size: .72rem;
+      color: var(--muted); min-width: 50px; text-align: right;
+    }
+
+    /* Meta strip */
+    .res-meta {
+      padding: .85rem 1.8rem;
+      background: var(--surface2); border-top: 1px solid var(--border);
+      display: flex; gap: 2rem; flex-wrap: wrap;
+    }
+    .meta-item { display: flex; flex-direction: column; gap: .18rem; }
+    .meta-key {
+      font-family: var(--mono); font-size: .58rem;
+      text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
+    }
+    .meta-val { font-family: var(--mono); font-size: .78rem; color: var(--text); }
+
+    /* Colour themes */
+    .th-danger .res-top   { background: #ef44440d; }
+    .th-danger .res-verdict { color: var(--danger); }
+    .th-danger .bar-fill  { background: var(--danger); }
+    .th-danger            { border-color: #ef444444 !important; }
+
+    .th-warn .res-top     { background: #f59e0b0d; }
+    .th-warn .res-verdict { color: var(--gold); }
+    .th-warn .bar-fill    { background: var(--gold); }
+    .th-warn              { border-color: #f59e0b44 !important; }
+
+    .th-safe .res-top     { background: #22c55e0d; }
+    .th-safe .res-verdict { color: var(--safe); }
+    .th-safe .bar-fill    { background: var(--safe); }
+    .th-safe              { border-color: #22c55e44 !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">🏦</div>
+    <div>
+      <div class="brand-name">LoanRisk AI</div>
+      <div class="brand-tag">GPU:0 Credit Predictor</div>
+    </div>
+  </div>
+  <div id="devChip">● CHECKING...</div>
+</header>
+
+<div class="page">
+  <div class="hero">
+    <h1 class="hero-title">Real-time <span>default probability</span><br>scoring.</h1>
+    <p class="hero-sub">Fill in all fields and click Predict — you will see an exact percentage.</p>
+  </div>
+
+  <!-- Numeric -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-num">1</div>
+      <div class="panel-title">Numeric Features</div>
+    </div>
+    <div class="panel-body">
+      <div class="g3">
+        <div class="field"><label>Age</label>
+          <input type="number" id="Age" value="35" min="18" max="100"/></div>
+        <div class="field"><label>Annual Income ($)</label>
+          <input type="number" id="Income" value="60000" min="1"/></div>
+        <div class="field"><label>Loan Amount ($)</label>
+          <input type="number" id="LoanAmount" value="15000" min="1"/></div>
+        <div class="field"><label>Credit Score</label>
+          <input type="number" id="CreditScore" value="680" min="300" max="850"/></div>
+        <div class="field"><label>Months Employed</label>
+          <input type="number" id="MonthsEmployed" value="36" min="0"/></div>
+        <div class="field"><label>Credit Lines</label>
+          <input type="number" id="NumCreditLines" value="3" min="0"/></div>
+        <div class="field"><label>Interest Rate (%)</label>
+          <input type="number" id="InterestRate" value="7.5" step="0.1" min="0" max="100"/></div>
+        <div class="field"><label>Loan Term (months)</label>
+          <input type="number" id="LoanTerm" value="36" min="1"/></div>
+        <div class="field"><label>DTI Ratio (0–2)</label>
+          <input type="number" id="DTIRatio" value="0.35" step="0.01" min="0" max="2"/></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Binary -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-num">2</div>
+      <div class="panel-title">Binary Flags</div>
+    </div>
+    <div class="panel-body">
+      <div class="g3">
+        <div class="field"><label>Has Mortgage</label>
+          <select id="HasMortgage">
+            <option value="1">Yes</option>
+            <option value="0" selected>No</option>
+          </select></div>
+        <div class="field"><label>Has Dependents</label>
+          <select id="HasDependents">
+            <option value="0" selected>No</option>
+            <option value="1">Yes</option>
+          </select></div>
+        <div class="field"><label>Has Co-Signer</label>
+          <select id="HasCoSigner">
+            <option value="0" selected>No</option>
+            <option value="1">Yes</option>
+          </select></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categorical -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-num">3</div>
+      <div class="panel-title">Categorical Features</div>
+    </div>
+    <div class="panel-body">
+      <div class="g4">
+        <div class="field"><label>Education</label>
+          <select id="Education">
+            <option>Bachelor's</option>
+            <option>Master's</option>
+            <option>PhD</option>
+            <option>High School</option>
+          </select></div>
+        <div class="field"><label>Employment Type</label>
+          <select id="EmploymentType">
+            <option>Full-time</option>
+            <option>Part-time</option>
+            <option>Self-employed</option>
+            <option>Unemployed</option>
+          </select></div>
+        <div class="field"><label>Marital Status</label>
+          <select id="MaritalStatus">
+            <option>Single</option>
+            <option>Married</option>
+            <option>Divorced</option>
+          </select></div>
+        <div class="field"><label>Loan Purpose</label>
+          <select id="LoanPurpose">
+            <option>Auto</option>
+            <option>Business</option>
+            <option>Education</option>
+            <option>Home</option>
+            <option>Other</option>
+          </select></div>
+      </div>
+    </div>
+  </div>
+
+  <button id="predictBtn" onclick="runPredict()">⚡ Predict Default Probability</button>
+
+  <div id="loadingRow">
+    <div class="loader"></div>
+    <span>COMPUTING DEFAULT PROBABILITY...</span>
+  </div>
+
+  <div id="errBox"></div>
+
+  <div id="resultBox">
+    <div class="res-top">
+      <div>
+        <div class="res-verdict" id="resVerdict"></div>
+        <div class="res-desc"   id="resDesc"></div>
+      </div>
+      <div class="gauge-wrap">
+        <div class="gauge">
+          <svg viewBox="0 0 100 100">
+            <circle class="gauge-track" cx="50" cy="50" r="45"/>
+            <circle class="gauge-fill"  cx="50" cy="50" r="45" id="gaugeFill"/>
+          </svg>
+          <div class="gauge-pct">
+            <div class="gauge-num" id="gaugeNum">0.00%</div>
+            <div class="gauge-lbl">DEFAULT</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="res-bar-row">
+      <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+      <div class="bar-label" id="barLabel">0.00%</div>
+    </div>
+    <div class="res-meta" id="resMeta"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  SIGMOID helper
+// ============================================================
+const sigmoid = x => 1 / (1 + Math.exp(-x));
+
+// ============================================================
+//  LOCAL SCORING — logistic regression approximation
+//  Works entirely in-browser with no backend needed.
+//  When Flask is running it uses the real model instead.
+// ============================================================
+function localScore(d) {
+  const n = (v, mu, sd) => (v - mu) / sd;
+
+  const age      = n(d.Age,            43,    14);
+  const income   = n(d.Income,         82000, 45000);
+  const loan     = n(d.LoanAmount,     13000, 8000);
+  const credit   = n(d.CreditScore,    600,   100);
+  const employed = n(d.MonthsEmployed, 48,    36);
+  const lines    = n(d.NumCreditLines, 3,     2);
+  const rate     = n(d.InterestRate,   12,    6);
+  const term     = n(d.LoanTerm,       42,    18);
+  const dti      = n(d.DTIRatio,       0.5,   0.25);
+
+  let z = -0.35
+    + age      * -0.10
+    + income   * -0.28
+    + loan     *  0.22
+    + credit   * -0.55   // strongest predictor
+    + employed * -0.18
+    + lines    *  0.08
+    + rate     *  0.35
+    + term     *  0.12
+    + dti      *  0.40
+
+    + (d.HasMortgage   === 1 ? -0.15 : 0)
+    + (d.HasDependents === 1 ?  0.10 : 0)
+    + (d.HasCoSigner   === 1 ? -0.20 : 0);
+
+  if (d.Education === 'PhD')          z -= 0.18;
+  if (d.Education === "Master's")     z -= 0.10;
+  if (d.Education === 'High School')  z += 0.18;
+
+  if (d.EmploymentType === 'Unemployed')    z += 0.45;
+  if (d.EmploymentType === 'Part-time')     z += 0.20;
+  if (d.EmploymentType === 'Self-employed') z += 0.08;
+
+  if (d.LoanPurpose === 'Business')   z += 0.12;
+  if (d.LoanPurpose === 'Education')  z -= 0.08;
+
+  return sigmoid(z);
+}
+
+// ============================================================
+//  Detect Flask backend
+// ============================================================
+let backendOnline = false;
+
+fetch('/device', { signal: AbortSignal.timeout(1500) })
+  .then(r => r.json())
+  .then(d => {
+    backendOnline = true;
+    const chip = document.getElementById('devChip');
+    if (d.device && d.device.includes('GPU')) {
+      chip.textContent = '⚡ ' + d.device + ' ACTIVE';
+      chip.classList.add('gpu');
+    } else {
+      chip.textContent = '🖥️ CPU MODE';
+      chip.classList.add('cpu');
+    }
+  })
+  .catch(() => {
+    const chip = document.getElementById('devChip');
+    chip.textContent = '◈ LOCAL JS MODEL';
+    chip.classList.add('cpu');
+  });
+
+// ============================================================
+//  Read form
+// ============================================================
+function getFormData() {
+  const g = id => document.getElementById(id);
+  return {
+    Age:            parseFloat(g('Age').value)            || 0,
+    Income:         parseFloat(g('Income').value)         || 0,
+    LoanAmount:     parseFloat(g('LoanAmount').value)     || 0,
+    CreditScore:    parseFloat(g('CreditScore').value)    || 0,
+    MonthsEmployed: parseFloat(g('MonthsEmployed').value) || 0,
+    NumCreditLines: parseFloat(g('NumCreditLines').value) || 0,
+    InterestRate:   parseFloat(g('InterestRate').value)   || 0,
+    LoanTerm:       parseFloat(g('LoanTerm').value)       || 0,
+    DTIRatio:       parseFloat(g('DTIRatio').value)       || 0,
+    HasMortgage:    parseInt(g('HasMortgage').value),
+    HasDependents:  parseInt(g('HasDependents').value),
+    HasCoSigner:    parseInt(g('HasCoSigner').value),
+    Education:      g('Education').value,
+    EmploymentType: g('EmploymentType').value,
+    MaritalStatus:  g('MaritalStatus').value,
+    LoanPurpose:    g('LoanPurpose').value,
+  };
+}
+
+// ============================================================
+//  Validate
+// ============================================================
+function validate(d) {
+  if (!d.Age || d.Age < 18 || d.Age > 100)
+    return 'Age must be between 18 and 100.';
+  if (!d.Income || d.Income <= 0)
+    return 'Income must be greater than 0.';
+  if (!d.LoanAmount || d.LoanAmount <= 0)
+    return 'Loan Amount must be greater than 0.';
+  if (!d.CreditScore || d.CreditScore < 300 || d.CreditScore > 850)
+    return 'Credit Score must be between 300 and 850.';
+  if (d.InterestRate < 0 || d.InterestRate > 100)
+    return 'Interest Rate must be between 0 and 100.';
+  if (d.DTIRatio < 0 || d.DTIRatio > 2)
+    return 'DTI Ratio must be between 0 and 2.';
+  return null;
+}
+
+// ============================================================
+//  Render result — always shows real percentage
+// ============================================================
+function renderResult(prob, device, ms) {
+  const pct    = prob * 100;                  // e.g. 72.4381
+  const pctStr = pct.toFixed(2) + '%';        // "72.44%"
+
+  // Choose theme
+  let theme, icon, verdict, desc, gaugeColor;
+  if (pct >= 60) {
+    theme = 'th-danger'; gaugeColor = '#ef4444';
+    icon = '⚠️'; verdict = 'HIGH DEFAULT RISK';
+    desc = 'This applicant has a high probability of defaulting on the loan.';
+  } else if (pct >= 35) {
+    theme = 'th-warn'; gaugeColor = '#f59e0b';
+    icon = '⚡'; verdict = 'MODERATE RISK';
+    desc = 'Moderate default risk — review carefully before approving.';
+  } else {
+    theme = 'th-safe'; gaugeColor = '#22c55e';
+    icon = '✓'; verdict = 'LOW DEFAULT RISK';
+    desc = 'This applicant is unlikely to default on the loan.';
+  }
+
+  const box = document.getElementById('resultBox');
+  box.className = theme;
+  box.style.display = 'block';
+
+  document.getElementById('resVerdict').textContent = icon + '  ' + verdict;
+  document.getElementById('resDesc').textContent    = desc;
+
+  // Gauge arc: circumference of r=45 → 2π×45 = 282.74
+  const C    = 282.74;
+  const fill = document.getElementById('gaugeFill');
+  fill.style.stroke = gaugeColor;
+  setTimeout(() => {
+    fill.style.strokeDashoffset = (C - C * pct / 100).toFixed(2);
+  }, 60);
+
+  // Animated counter inside gauge
+  const startTime = performance.now();
+  const duration  = 1100;
+  (function tick(now) {
+    const p = Math.min((now - startTime) / duration, 1);
+    const e = 1 - Math.pow(1 - p, 3);                   // ease-out cubic
+    document.getElementById('gaugeNum').textContent =
+      (pct * e).toFixed(p >= 1 ? 2 : 1) + '%';
+    if (p < 1) requestAnimationFrame(tick);
+  })(performance.now());
+
+  // Bar
+  document.getElementById('barLabel').textContent = pctStr;
+  setTimeout(() => {
+    document.getElementById('barFill').style.width = pct + '%';
+  }, 60);
+
+  // Meta
+  const label = pct >= 60 ? 'Default' : pct >= 35 ? 'Review' : 'No Default';
+  document.getElementById('resMeta').innerHTML = `
+    <div class="meta-item">
+      <div class="meta-key">Probability</div>
+      <div class="meta-val">${pctStr}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-key">Decision</div>
+      <div class="meta-val">${label}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-key">Device</div>
+      <div class="meta-val">${device || 'Local JS'}</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-key">Inference</div>
+      <div class="meta-val">${ms != null ? ms + ' ms' : 'N/A'}</div>
+    </div>
+  `;
+}
+
+// ============================================================
+//  Main predict handler
+// ============================================================
+async function runPredict() {
+  const btn     = document.getElementById('predictBtn');
+  const loader  = document.getElementById('loadingRow');
+  const errBox  = document.getElementById('errBox');
+  const resBox  = document.getElementById('resultBox');
+
+  // Reset UI
+  errBox.style.display = 'none';
+  resBox.style.display = 'none';
+  document.getElementById('barFill').style.width = '0%';
+  document.getElementById('gaugeFill').style.strokeDashoffset = '282.74';
+
+  const data = getFormData();
+  const err  = validate(data);
+  if (err) {
+    errBox.style.display = 'block';
+    errBox.textContent   = '⚠️  ' + err;
+    return;
+  }
+
+  btn.disabled         = true;
+  loader.style.display = 'flex';
+
+  // ── Try Flask /predict ────────────────────────────────────────────────────
+  if (backendOnline) {
+    try {
+      const t0  = performance.now();
+      const res = await fetch('/predict', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(data),
+        signal:  AbortSignal.timeout(6000),
+      });
+      const j  = await res.json();
+      const ms = (performance.now() - t0).toFixed(1);
+
+      loader.style.display = 'none';
+      btn.disabled = false;
+
+      if (j.error) {
+        errBox.style.display = 'block';
+        errBox.textContent   = '⚠️  Server error: ' + j.error;
+        return;
+      }
+
+      renderResult(
+        j.default_probability,
+        j.device || '/GPU:0',
+        j.inference_ms || ms
+      );
+      return;
+
+    } catch(e) {
+      backendOnline = false;
+      document.getElementById('devChip').textContent = '◈ LOCAL JS MODEL';
+      document.getElementById('devChip').classList.remove('gpu');
+      document.getElementById('devChip').classList.add('cpu');
+    }
+  }
+
+  // ── Local JS fallback — always produces a real percentage ─────────────────
+  await new Promise(r => setTimeout(r, 420));   // slight UX delay
+
+  const t0   = performance.now();
+  const prob = localScore(data);
+  const ms   = (performance.now() - t0).toFixed(2);
+
+  loader.style.display = 'none';
+  btn.disabled = false;
+
+  renderResult(prob, 'Local JS Model', ms);
+}
+</script>
+
+</body>
+</html>
